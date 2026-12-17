@@ -220,20 +220,40 @@
 			};
 			window.__solarisSetRotateLang(currentLang);
 
-			function isPortraitMobileView() {
+			function isMobileOrTabletDevice() {
+				try {
+					if (window.location.search.indexOf("touch=1") !== -1) return true;
+					var ua = navigator.userAgent || "";
+					// Explicit desktop OS guard: Windows PCs (even touchscreen laptops) are desktop, not phones/tablets
+					if (/Windows NT/i.test(ua) && !/Phone|Mobile|Tablet/i.test(ua)) {
+						return false;
+					}
+					if (navigator.userAgentData && navigator.userAgentData.mobile === true) {
+						return true;
+					}
+					if (/Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini|Tablet|Mobile/i.test(ua)) {
+						return true;
+					}
+					// iPadOS 13+ reports MacIntel with multi-touch
+					if (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) {
+						return true;
+					}
+					var coarsePrimary = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+					var finePrimary = window.matchMedia && window.matchMedia("(pointer: fine)").matches;
+					return (navigator.maxTouchPoints > 0 && coarsePrimary && !finePrimary);
+				} catch (e) {
+					return false;
+				}
+			}
+
+			function isPortraitOrientation() {
 				var w = window.innerWidth || document.documentElement.clientWidth || 1280;
 				var h = window.innerHeight || document.documentElement.clientHeight || 720;
-				if (h <= w) return false;
-				var ua = navigator.userAgent || "";
-				var isMobileOrTablet = /Android|iPhone|iPad|iPod|Tablet|Mobile/i.test(ua)
-					|| (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
-					|| (navigator.maxTouchPoints > 0 && window.matchMedia && window.matchMedia("(any-pointer: coarse)").matches)
-					|| window.location.search.indexOf("touch=1") !== -1;
-				return isMobileOrTablet || w <= 900;
+				return h > w;
 			}
 
 			function updateOrientation() {
-				var portrait = isPortraitMobileView();
+				var portrait = isMobileOrTabletDevice() && isPortraitOrientation();
 				window.__solarisIsPortrait = portrait;
 				if (portrait) {
 					overlay.classList.add("visible");
@@ -269,7 +289,7 @@
 
 	<script src="index.js"></script>
 	<script>
-		const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":372184,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+		const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":372200,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 		const engine = new Engine(GODOT_CONFIG);
 		const loadingScreen = document.getElementById("loading-screen");
 		const progressBar = document.getElementById("progress-bar");
