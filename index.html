@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+	<title>Solaris Relic: Eclipse Protocol</title>
+	<style>
+		* { box-sizing: border-box; margin: 0; padding: 0; }
+		html, body {
+			width: 100%;
+			height: 100%;
+			overflow: hidden;
+			background: radial-gradient(circle at 50% 42%, #1d1629 0%, #0b0e18 65%, #05070d 100%);
+			color: #f0f3fa;
+			font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+			touch-action: none;
+			user-select: none;
+			-webkit-user-select: none;
+		}
+		#canvas {
+			display: block;
+			width: 100%;
+			height: 100%;
+			outline: none;
+		}
+		#loading-screen {
+			position: fixed;
+			inset: 0;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			gap: 18px;
+			background: radial-gradient(circle at 50% 42%, #24192b 0%, #0b0e18 68%, #05070d 100%);
+			z-index: 20;
+			transition: opacity 0.45s ease;
+		}
+		#loading-screen.hidden {
+			opacity: 0;
+			pointer-events: none;
+		}
+		#rotate-overlay {
+			position: fixed;
+			inset: 0;
+			display: none;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			gap: 18px;
+			padding: 28px;
+			text-align: center;
+			background: radial-gradient(circle at 50% 40%, #231932 0%, #090c15 70%, #04060c 100%);
+			z-index: 40;
+		}
+		#rotate-overlay.visible {
+			display: flex;
+		}
+		.rotate-icon {
+			width: 84px;
+			height: 84px;
+			animation: tilt-landscape 2.2s ease-in-out infinite;
+			filter: drop-shadow(0 0 18px rgba(72, 229, 255, 0.45));
+		}
+		@keyframes tilt-landscape {
+			0%, 15% { transform: rotate(0deg); }
+			45%, 75% { transform: rotate(-90deg); }
+			100% { transform: rotate(0deg); }
+		}
+		.rotate-title {
+			font-size: clamp(20px, 5vw, 28px);
+			font-weight: 800;
+			letter-spacing: 0.06em;
+			color: #ffbe4d;
+			text-shadow: 0 2px 14px rgba(255, 160, 48, 0.35);
+		}
+		.rotate-sub {
+			font-size: 14px;
+			color: #a4b2c9;
+			max-width: 320px;
+			line-height: 1.45;
+		}
+		.solar-emblem {
+			width: 88px;
+			height: 88px;
+			border-radius: 50%;
+			border: 3px solid rgba(255, 184, 66, 0.35);
+			border-top-color: #ffb842;
+			border-right-color: #48e5ff;
+			box-shadow: 0 0 32px rgba(255, 168, 52, 0.35), inset 0 0 22px rgba(72, 229, 255, 0.22);
+			animation: spin 1.6s linear infinite;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+		}
+		.solar-core {
+			width: 30px;
+			height: 30px;
+			transform: rotate(45deg);
+			background: linear-gradient(135deg, #fff3cc, #ff9922);
+			box-shadow: 0 0 18px #ffaa33;
+		}
+		@keyframes spin { to { transform: rotate(360deg); } }
+		.kicker {
+			font-size: 12px;
+			letter-spacing: 0.24em;
+			color: #4be6ff;
+			text-transform: uppercase;
+		}
+		.title {
+			font-size: clamp(22px, 3.8vw, 38px);
+			font-weight: 800;
+			letter-spacing: 0.08em;
+			color: #ffbe4d;
+			text-shadow: 0 3px 16px rgba(255, 148, 36, 0.42);
+			text-align: center;
+		}
+		.bar-wrap {
+			width: min(380px, 82vw);
+			height: 10px;
+			background: rgba(16, 22, 36, 0.92);
+			border: 1px solid rgba(255, 184, 66, 0.45);
+			border-radius: 999px;
+			overflow: hidden;
+		}
+		#progress-bar {
+			width: 0%;
+			height: 100%;
+			background: linear-gradient(90deg, #ff9824, #ffd46b, #4be6ff);
+			transition: width 0.14s ease-out;
+		}
+		#status-text {
+			font-size: 13px;
+			color: #9ba8bf;
+			text-align: center;
+		}
+	</style>
+	<!-- Official Poki SDK v2 (async, resilient to ad-blockers and offline play) -->
+	<script>
+		window.__pokiReady = false;
+		window.__pokiBlocked = false;
+		window.__pokiPendingLoadingFinished = false;
+		window.__pokiEventLog = [];
+		window.__pokiStorageAvailable = false;
+		window.__solarisIsPortrait = false;
+		try {
+			var testKey = "__solaris_storage_test__";
+			window.localStorage.setItem(testKey, "1");
+			window.localStorage.removeItem(testKey);
+			window.__pokiStorageAvailable = true;
+		} catch (e) {
+			window.__pokiStorageAvailable = false;
+		}
+		function __initPokiSdk() {
+			try {
+				if (window.PokiSDK && typeof window.PokiSDK.init === "function") {
+					window.PokiSDK.init().then(function () {
+						window.__pokiReady = true;
+						window.__pokiEventLog.push("init:ok");
+						if (window.__pokiPendingLoadingFinished) {
+							window.__pokiPendingLoadingFinished = false;
+							window.PokiSDK.gameLoadingFinished();
+						}
+					}).catch(function () {
+						window.__pokiReady = false;
+						window.__pokiBlocked = true;
+						window.__pokiEventLog.push("init:adblock");
+					});
+				}
+			} catch (e) {
+				window.__pokiReady = false;
+				window.__pokiBlocked = true;
+			}
+		}
+	</script>
+	<script src="https://game-cdn.poki.com/scripts/v2/poki-sdk.js" async onload="__initPokiSdk()" onerror="window.__pokiBlocked=true;"></script>
+	<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+</head>
+<body oncontextmenu="return false;">
+	<canvas id="canvas"></canvas>
+
+	<div id="loading-screen">
+		<div class="solar-emblem"><div class="solar-core"></div></div>
+		<div class="kicker">WEBGL 2.0 // CAMPAIGN EDITION</div>
+		<div class="title">SOLARIS RELIC: ECLIPSE PROTOCOL</div>
+		<div class="bar-wrap"><div id="progress-bar"></div></div>
+		<div id="status-text">Initializing Solar Sanctum...</div>
+	</div>
+
+	<div id="rotate-overlay" role="dialog" aria-live="polite">
+		<svg class="rotate-icon" viewBox="0 0 84 84" fill="none" xmlns="http://www.w3.org/2000/svg">
+			<rect x="24" y="10" width="36" height="64" rx="7" fill="#101828" stroke="#4be6ff" stroke-width="3"/>
+			<rect x="29" y="18" width="26" height="44" rx="3" fill="#18263d"/>
+			<circle cx="42" cy="68" r="2.5" fill="#ffbe4d"/>
+			<path d="M12 42 A30 30 0 0 1 38 12" stroke="#ffbe4d" stroke-width="2.5" stroke-linecap="round"/>
+			<polyline points="32,8 40,12 34,18" stroke="#ffbe4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+		</svg>
+		<div class="kicker">SOLARIS RELIC</div>
+		<div id="rotate-title" class="rotate-title">Ruota il dispositivo per giocare</div>
+		<div id="rotate-sub" class="rotate-sub">La modalità orizzontale (16:9) garantisce controlli e visuale ottimali.</div>
+	</div>
+
+	<script>
+		(function setupOrientationGuard() {
+			var overlay = document.getElementById("rotate-overlay");
+			var rTitle = document.getElementById("rotate-title");
+			var rSub = document.getElementById("rotate-sub");
+			var currentLang = ((navigator.language || "it").toLowerCase().indexOf("en") === 0) ? "en" : "it";
+
+			window.__solarisSetRotateLang = function (locale) {
+				currentLang = (locale && locale.toLowerCase().indexOf("en") === 0) ? "en" : "it";
+				if (currentLang === "en") {
+					rTitle.textContent = "Rotate your device to play";
+					rSub.textContent = "Landscape mode (16:9) is required for optimal 3D gameplay and touch controls.";
+				} else {
+					rTitle.textContent = "Ruota il dispositivo per giocare";
+					rSub.textContent = "La modalità orizzontale (16:9) garantisce controlli e visuale ottimali.";
+				}
+			};
+			window.__solarisSetRotateLang(currentLang);
+
+			function isPortraitMobileView() {
+				var w = window.innerWidth || document.documentElement.clientWidth || 1280;
+				var h = window.innerHeight || document.documentElement.clientHeight || 720;
+				if (h <= w) return false;
+				var ua = navigator.userAgent || "";
+				var isMobileOrTablet = /Android|iPhone|iPad|iPod|Tablet|Mobile/i.test(ua)
+					|| (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+					|| (navigator.maxTouchPoints > 0 && window.matchMedia && window.matchMedia("(any-pointer: coarse)").matches)
+					|| window.location.search.indexOf("touch=1") !== -1;
+				return isMobileOrTablet || w <= 900;
+			}
+
+			function updateOrientation() {
+				var portrait = isPortraitMobileView();
+				window.__solarisIsPortrait = portrait;
+				if (portrait) {
+					overlay.classList.add("visible");
+				} else {
+					overlay.classList.remove("visible");
+				}
+			}
+
+			function tryLockLandscape() {
+				try {
+					if (screen && screen.orientation && typeof screen.orientation.lock === "function") {
+						screen.orientation.lock("landscape").catch(function () {});
+					}
+				} catch (e) {}
+			}
+
+			window.addEventListener("resize", updateOrientation);
+			window.addEventListener("orientationchange", updateOrientation);
+			window.addEventListener("pointerdown", tryLockLandscape, { once: true });
+			updateOrientation();
+		})();
+
+		// Prevent host webpage scroll on gameplay keys and wheel inside embedded iframe
+		window.addEventListener("keydown", function (e) {
+			if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].indexOf(e.code) !== -1) {
+				e.preventDefault();
+			}
+		}, { passive: false });
+		window.addEventListener("wheel", function (e) {
+			e.preventDefault();
+		}, { passive: false });
+	</script>
+
+	<script src="index.js"></script>
+	<script>
+		const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":372184,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+		const engine = new Engine(GODOT_CONFIG);
+		const loadingScreen = document.getElementById("loading-screen");
+		const progressBar = document.getElementById("progress-bar");
+		const statusText = document.getElementById("status-text");
+
+		engine.startGame({
+			onProgress: function (current, total) {
+				if (total > 0) {
+					const pct = Math.min(100, Math.round((current / total) * 100));
+					progressBar.style.width = pct + "%";
+					statusText.textContent = "Caricamento / Loading... " + pct + "%";
+				}
+			}
+		}).then(function () {
+			progressBar.style.width = "100%";
+			loadingScreen.classList.add("hidden");
+			setTimeout(function () { loadingScreen.style.display = "none"; }, 450);
+		}).catch(function (err) {
+			statusText.style.color = "#ff5c66";
+			statusText.textContent = "WebGL Error: " + (err && err.message ? err.message : err);
+			console.error(err);
+		});
+	</script>
+</body>
+</html>
+
